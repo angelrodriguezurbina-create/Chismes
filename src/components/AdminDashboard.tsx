@@ -219,30 +219,30 @@ export function AdminDashboard({
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       {/* Top Bar */}
-      <div className="mb-8 flex flex-col justify-between gap-4 border-b-2 border-[#141414] pb-6 sm:flex-row sm:items-center">
+      <div className="mb-8 flex flex-col justify-between gap-4 rounded-[30px] border-[3px] border-[#2A081C] bg-white/95 p-6 shadow-[8px_8px_0px_#FF1E8A] sm:flex-row sm:items-center">
         <div>
           <Link
             href="/"
-            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8B1E3F] hover:underline"
+            className="mb-2 inline-flex items-center gap-1.5 rounded-full border-2 border-[#2A081C] bg-[#FEF08A] px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider text-[#2A081C] hover:bg-[#67E8F9]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Volver al Periódico
+            Volver a la Revista
           </Link>
-          <h1 className="font-serif text-3xl font-bold text-[#141414]">
-            Centro de Automatización y Redacción
+          <h1 className="font-serif text-3xl font-black italic text-[#2A081C]">
+            ★ VIP Backstage · Automatización & Glam
           </h1>
-          <p className="mt-1 text-sm text-[#55504A]">
-            Controla fuentes RSS, subreddits, marcas monitoreadas y ejecuta sincronizaciones manuales.
+          <p className="mt-1 text-sm font-medium text-[#6E3556]">
+            Controla fuentes RSS, subreddits, marcas monitoreadas y lanza sincronizaciones con IA.
           </p>
         </div>
 
         <button
           onClick={handleManualSync}
           disabled={syncing}
-          className="inline-flex items-center justify-center gap-2 rounded-sm bg-[#8B1E3F] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#701631] disabled:cursor-not-allowed disabled:opacity-60"
+          className="y2k-glossy-pill inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#2A081C] px-6 py-3 text-sm font-extrabold uppercase tracking-wider text-white transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Sincronizando fuentes..." : "Sincronizar Noticias Ahora"}
+          {syncing ? "Buscando chismes..." : "★ Sincronizar Noticias Ahora"}
         </button>
       </div>
 
@@ -265,72 +265,72 @@ export function AdminDashboard({
 
       {/* KPI Cards */}
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#6A645C]">
+        <div className="rounded-[24px] border-2 border-[#2A081C] bg-white p-4 shadow-[5px_5px_0px_#FF1E8A]">
+          <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#B80D68]">
             <span>Motor de IA</span>
-            <Sparkles className="h-4 w-4 text-[#8B1E3F]" />
+            <Sparkles className="h-4 w-4 text-[#FF1E8A]" />
           </div>
-          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+          <p className="mt-2 font-serif text-xl font-black text-[#2A081C]">
             {mode === "ai-gemini"
-              ? "Gemini API"
+              ? "Gemini API ★"
               : mode === "ai-openai"
-                ? "OpenAI API"
+                ? "OpenAI API ★"
                 : "Modo Simulación"}
           </p>
-          <p className="mt-1 text-xs text-[#6A645C]">
+          <p className="mt-1 text-xs font-medium text-[#6E3556]">
             {mode === "simulation"
               ? "Configura GEMINI_API_KEY en .env.local para IA real"
               : "Redacción periodística con IA activa"}
           </p>
         </div>
 
-        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
-          <div className="text-xs uppercase tracking-wider text-[#6A645C]">
+        <div className="rounded-[24px] border-2 border-[#2A081C] bg-white p-4 shadow-[5px_5px_0px_#22D3EE]">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#0E7490]">
             Cron Automático
           </div>
-          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+          <p className="mt-2 font-serif text-xl font-black text-[#2A081C]">
             Cada 6 horas
           </p>
-          <p className="mt-1 text-xs text-[#6A645C]">
-            Expresión: <code>0 */6 * * *</code> (/api/cron/sync)
+          <p className="mt-1 text-xs font-medium text-[#6E3556]">
+            Ruta: <code>/api/cron/sync</code>
           </p>
         </div>
 
-        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
-          <div className="text-xs uppercase tracking-wider text-[#6A645C]">
+        <div className="rounded-[24px] border-2 border-[#2A081C] bg-white p-4 shadow-[5px_5px_0px_#C084FC]">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#7E22CE]">
             Fuentes Activas
           </div>
-          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+          <p className="mt-2 font-serif text-xl font-black text-[#2A081C]">
             {enabledSourcesCount} / {sources.length}
           </p>
-          <p className="mt-1 text-xs text-[#6A645C]">
+          <p className="mt-1 text-xs font-medium text-[#6E3556]">
             Google News, Reddit y portales RSS
           </p>
         </div>
 
-        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
-          <div className="text-xs uppercase tracking-wider text-[#6A645C]">
+        <div className="rounded-[24px] border-2 border-[#2A081C] bg-white p-4 shadow-[5px_5px_0px_#FACC15]">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#A16207]">
             Noticias y Base de Datos
           </div>
-          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+          <p className="mt-2 font-serif text-xl font-black text-[#2A081C]">
             {articleCount} · {dbMode === "supabase" ? "Supabase" : "SQLite Local"}
           </p>
-          <p className="mt-1 text-xs text-[#6A645C]">
+          <p className="mt-1 text-xs font-medium text-[#6E3556]">
             {enabledBrandsCount} marcas monitoreadas
           </p>
         </div>
       </div>
 
       {/* Quick Publish from ChatGPT / Instagram */}
-      <section className="mb-10 rounded-sm border border-[#E5E0D8] bg-white p-5">
+      <section className="mb-10 rounded-[28px] border-[2.5px] border-[#2A081C] bg-white p-6 shadow-[7px_7px_0px_#FF1E8A]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-[#8B1E3F]" />
-            <h2 className="font-serif text-xl font-bold text-[#141414]">
-              Publicar desde ChatGPT / Instagram (1 Clic con IA)
+            <Sparkles className="h-5 w-5 text-[#FF1E8A]" />
+            <h2 className="font-serif text-xl font-black italic text-[#2A081C]">
+              ★ Publicar desde ChatGPT / Instagram (1 Clic con IA)
             </h2>
           </div>
-          <span className="text-xs text-[#6A645C]">
+          <span className="text-xs font-semibold text-[#6E3556]">
             Pega el texto de tu chat o post y Gemini lo formatea y publica en portada
           </span>
         </div>
@@ -393,10 +393,10 @@ export function AdminDashboard({
       {/* Sources & Brands Grid */}
       <div className="mb-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Sources */}
-        <section className="rounded-sm border border-[#E5E0D8] bg-white p-5 lg:col-span-7">
+        <section className="rounded-[28px] border-[2.5px] border-[#2A081C] bg-white p-6 shadow-[7px_7px_0px_#22D3EE] lg:col-span-7">
           <div className="mb-4 flex items-center gap-2">
-            <Rss className="h-5 w-5 text-[#8B1E3F]" />
-            <h2 className="font-serif text-xl font-bold text-[#141414]">
+            <Rss className="h-5 w-5 text-[#FF1E8A]" />
+            <h2 className="font-serif text-xl font-black italic text-[#2A081C]">
               Fuentes de Noticias (RSS / Google News / Reddit)
             </h2>
           </div>
@@ -489,10 +489,10 @@ export function AdminDashboard({
         </section>
 
         {/* Brands */}
-        <section className="rounded-sm border border-[#E5E0D8] bg-white p-5 lg:col-span-5">
+        <section className="rounded-[28px] border-[2.5px] border-[#2A081C] bg-white p-6 shadow-[7px_7px_0px_#C084FC] lg:col-span-5">
           <div className="mb-4 flex items-center gap-2">
-            <Tag className="h-5 w-5 text-[#8B1E3F]" />
-            <h2 className="font-serif text-xl font-bold text-[#141414]">
+            <Tag className="h-5 w-5 text-[#FF1E8A]" />
+            <h2 className="font-serif text-xl font-black italic text-[#2A081C]">
               Marcas Monitoreadas
             </h2>
           </div>
@@ -502,10 +502,10 @@ export function AdminDashboard({
               <button
                 key={brand.id}
                 onClick={() => handleToggleBrand(brand.id, !brand.enabled)}
-                className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
                   brand.enabled
-                    ? "border-[#8B1E3F] bg-[#8B1E3F]/10 text-[#8B1E3F]"
-                    : "border-[#E5E0D8] bg-[#FAF8F5] text-[#7A736A] line-through"
+                    ? "border-[#2A081C] bg-[#FFE4F3] text-[#B80D68] shadow-[2px_2px_0px_#2A081C]"
+                    : "border-[#D4CEC3] bg-[#FAF8F5] text-[#8B7A84] line-through"
                 }`}
               >
                 <span>{brand.name}</span>
@@ -546,8 +546,8 @@ export function AdminDashboard({
       </div>
 
       {/* Sync Logs */}
-      <section className="rounded-sm border border-[#E5E0D8] bg-white p-5">
-        <h2 className="mb-4 font-serif text-xl font-bold text-[#141414]">
+      <section className="rounded-[28px] border-[2.5px] border-[#2A081C] bg-white p-6 shadow-[7px_7px_0px_#FACC15]">
+        <h2 className="mb-4 font-serif text-xl font-black italic text-[#2A081C]">
           Registro de Sincronizaciones (Logs)
         </h2>
 

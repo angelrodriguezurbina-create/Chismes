@@ -1,23 +1,30 @@
 import type { Metadata } from "next";
-import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Playfair_Display, Plus_Jakarta_Sans, Syne } from "next/font/google";
 import "./globals.css";
 
-const newsreader = Newsreader({
+const syne = Syne({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["700", "800"],
+});
+
+const playfair = Playfair_Display({
   variable: "--font-serif",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["600", "700", "800", "900"],
+  style: ["normal", "italic"],
 });
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
-  title: "El Chisme Beauty | Periódico Digital de Belleza, Skincare y Tendencias",
+  title: "El Chisme Beauty ★ Tu Revista Pop Y2K de Maquillaje, Skincare y Drama",
   description:
-    "Cobertura periodística automatizada sobre lanzamientos, polémicas, marcas LATAM e internacionales de la industria beauty.",
+    "El burn book digital más glam de belleza: lanzamientos, chismes virales, marcas colombianas e internacionales.",
 };
 
 export default function RootLayout({
@@ -26,8 +33,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${newsreader.variable} ${jakarta.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#FAF8F5] text-[#141414] font-sans">
+    <html
+      lang="es"
+      className={`${syne.variable} ${playfair.variable} ${jakarta.variable} h-full antialiased`}
+    >
+      <body className="y2k-bg min-h-full flex flex-col text-[#2A081C] font-sans selection:bg-[#FF1E8A] selection:text-white">
         {children}
       </body>
     </html>

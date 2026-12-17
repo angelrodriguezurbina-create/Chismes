@@ -15,7 +15,7 @@ export default async function AdminPage() {
   ]);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5]">
+    <div className="min-h-screen">
       <AdminDashboard
         initialMode={mode}
         dbMode={dbMode}
