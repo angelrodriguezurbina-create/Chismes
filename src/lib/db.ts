@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { DatabaseSync as DatabaseSyncType } from "node:sqlite";
+import { DatabaseSync, type DatabaseSync as DatabaseSyncType } from "node:sqlite";
 import { isSupabaseConfigured, supabaseFetch } from "./supabase";
 import {
   Article,
@@ -34,9 +34,6 @@ function getDbPath(): string {
 
 function getSqliteDb(): DatabaseSyncType {
   if (!globalForDb.__chismesDb) {
-    // Dynamic require so Next.js doesn't fail if Supabase is used on serverless
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
     const dbPath = getDbPath();
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     globalForDb.__chismesDb = new DatabaseSync(dbPath);
