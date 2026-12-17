@@ -18,9 +18,12 @@ export async function supabaseFetch<T>(
 
   const headers: Record<string, string> = {
     apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`,
     "Content-Type": "application/json",
   };
+  // Legacy service_role keys are JWTs ("eyJ..."); new "sb_secret_..." keys use apikey only
+  if (serviceKey.startsWith("eyJ")) {
+    headers.Authorization = `Bearer ${serviceKey}`;
+  }
   if (options.prefer) {
     headers.Prefer = options.prefer;
   }
