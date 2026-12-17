@@ -1,0 +1,534 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { MonitoredBrand, NewsSource, SourceType, SyncLog } from "@/lib/types";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  RefreshCw,
+  Rss,
+  Sparkles,
+  Tag,
+  Trash2,
+  AlertCircle,
+} from "@/components/Icons";
+
+interface AdminDashboardProps {
+  initialMode: "ai-gemini" | "ai-openai" | "simulation";
+  initialSources: NewsSource[];
+  initialBrands: MonitoredBrand[];
+  initialLogs: SyncLog[];
+  totalArticles: number;
+}
+
+export function AdminDashboard({
+  initialMode,
+  initialSources,
+  initialBrands,
+  initialLogs,
+  totalArticles,
+}: AdminDashboardProps) {
+  const [mode, setMode] = useState(initialMode);
+  const [sources, setSources] = useState<NewsSource[]>(initialSources);
+  const [brands, setBrands] = useState<MonitoredBrand[]>(initialBrands);
+  const [logs, setLogs] = useState<SyncLog[]>(initialLogs);
+  const [articleCount, setArticleCount] = useState(totalArticles);
+
+  const [syncing, setSyncing] = useState(false);
+  const [syncBanner, setSyncBanner] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [expandedLogId, setExpandedLogId] = useState<number | null>(
+    initialLogs[0]?.id ?? null
+  );
+
+  // Add source form
+  const [newSourceName, setNewSourceName] = useState("");
+  const [newSourceType, setNewSourceType] = useState<SourceType>("rss");
+  const [newSourceQuery, setNewSourceQuery] = useState("");
+  const [newSourceLang, setNewSourceLang] = useState<"es" | "en">("es");
+
+  // Add brand form
+  const [newBrandName, setNewBrandName] = useState("");
+  const [newBrandRegion, setNewBrandRegion] = useState<"LATAM" | "Global">("LATAM");
+
+  async function handleManualSync() {
+    setSyncing(true);
+    setSyncBanner(null);
+    try {
+      const res = await fetch("/api/sync", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Error al sincronizar");
+      }
+      setMode(data.mode);
+      setLogs(data.logs);
+      if (data.logs?.[0]?.id) {
+        setExpandedLogId(data.logs[0].id);
+      }
+      const r = data.result;
+      setArticleCount((prev) => prev + (r.itemsPublished || 0));
+      setSyncBanner({
+        type: "success",
+        text: `Sincronización completada (${data.mode}): ${r.itemsFound} encontradas, ${r.itemsPublished} publicadas, ${r.itemsSkippedDuplicate} duplicadas, ${r.itemsSkippedIrrelevant} descartadas.`,
+      });
+    } catch (err) {
+      setSyncBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : "Error inesperado",
+      });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleToggleSource(id: number, enabled: boolean) {
+    const res = await fetch("/api/sources", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, enabled }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSources(data.sources);
+    }
+  }
+
+  async function handleDeleteSource(id: number) {
+    const res = await fetch(`/api/sources?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      const data = await res.json();
+      setSources(data.sources);
+    }
+  }
+
+  async function handleAddSource(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newSourceName.trim() || !newSourceQuery.trim()) return;
+    const res = await fetch("/api/sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: newSourceName,
+        type: newSourceType,
+        url_or_query: newSourceQuery,
+        language: newSourceLang,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSources((prev) => [...prev, data.source]);
+      setNewSourceName("");
+      setNewSourceQuery("");
+    }
+  }
+
+  async function handleToggleBrand(id: number, enabled: boolean) {
+    const res = await fetch("/api/brands", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, enabled }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setBrands(data.brands);
+    }
+  }
+
+  async function handleAddBrand(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newBrandName.trim()) return;
+    const res = await fetch("/api/brands", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: newBrandName,
+        region: newBrandRegion,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setBrands((prev) => [...prev, data.brand]);
+      setNewBrandName("");
+    }
+  }
+
+  const enabledSourcesCount = sources.filter((s) => s.enabled).length;
+  const enabledBrandsCount = brands.filter((b) => b.enabled).length;
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8">
+      {/* Top Bar */}
+      <div className="mb-8 flex flex-col justify-between gap-4 border-b-2 border-[#141414] pb-6 sm:flex-row sm:items-center">
+        <div>
+          <Link
+            href="/"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8B1E3F] hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Volver al Periódico
+          </Link>
+          <h1 className="font-serif text-3xl font-bold text-[#141414]">
+            Centro de Automatización y Redacción
+          </h1>
+          <p className="mt-1 text-sm text-[#55504A]">
+            Controla fuentes RSS, subreddits, marcas monitoreadas y ejecuta sincronizaciones manuales.
+          </p>
+        </div>
+
+        <button
+          onClick={handleManualSync}
+          disabled={syncing}
+          className="inline-flex items-center justify-center gap-2 rounded-sm bg-[#8B1E3F] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#701631] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+          {syncing ? "Sincronizando fuentes..." : "Sincronizar Noticias Ahora"}
+        </button>
+      </div>
+
+      {syncBanner && (
+        <div
+          className={`mb-6 flex items-start gap-2.5 rounded-sm border p-4 text-sm ${
+            syncBanner.type === "success"
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+              : "border-red-300 bg-red-50 text-red-900"
+          }`}
+        >
+          {syncBanner.type === "success" ? (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          )}
+          <span>{syncBanner.text}</span>
+        </div>
+      )}
+
+      {/* KPI Cards */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
+          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#6A645C]">
+            <span>Motor de IA</span>
+            <Sparkles className="h-4 w-4 text-[#8B1E3F]" />
+          </div>
+          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+            {mode === "ai-gemini"
+              ? "Gemini API"
+              : mode === "ai-openai"
+                ? "OpenAI API"
+                : "Modo Simulación"}
+          </p>
+          <p className="mt-1 text-xs text-[#6A645C]">
+            {mode === "simulation"
+              ? "Configura GEMINI_API_KEY en .env.local para IA real"
+              : "Redacción periodística con IA activa"}
+          </p>
+        </div>
+
+        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
+          <div className="text-xs uppercase tracking-wider text-[#6A645C]">
+            Cron Automático
+          </div>
+          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+            Cada 6 horas
+          </p>
+          <p className="mt-1 text-xs text-[#6A645C]">
+            Expresión: <code>0 */6 * * *</code> (/api/cron/sync)
+          </p>
+        </div>
+
+        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
+          <div className="text-xs uppercase tracking-wider text-[#6A645C]">
+            Fuentes Activas
+          </div>
+          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+            {enabledSourcesCount} / {sources.length}
+          </p>
+          <p className="mt-1 text-xs text-[#6A645C]">
+            Google News, Reddit y portales RSS
+          </p>
+        </div>
+
+        <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
+          <div className="text-xs uppercase tracking-wider text-[#6A645C]">
+            Noticias Publicadas
+          </div>
+          <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
+            {articleCount}
+          </p>
+          <p className="mt-1 text-xs text-[#6A645C]">
+            {enabledBrandsCount} marcas monitoreadas
+          </p>
+        </div>
+      </div>
+
+      {/* Sources & Brands Grid */}
+      <div className="mb-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Sources */}
+        <section className="rounded-sm border border-[#E5E0D8] bg-white p-5 lg:col-span-7">
+          <div className="mb-4 flex items-center gap-2">
+            <Rss className="h-5 w-5 text-[#8B1E3F]" />
+            <h2 className="font-serif text-xl font-bold text-[#141414]">
+              Fuentes de Noticias (RSS / Google News / Reddit)
+            </h2>
+          </div>
+
+          <div className="divide-y divide-[#F0ECE4]">
+            {sources.map((src) => (
+              <div
+                key={src.id}
+                className="flex items-center justify-between gap-3 py-3 text-sm"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#141414] truncate">
+                      {src.name}
+                    </span>
+                    <span className="rounded bg-[#F3EFE8] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#55504A]">
+                      {src.type} · {src.language}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-[#6A645C]">
+                    {src.url_or_query}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleToggleSource(src.id, !src.enabled)}
+                    className={`rounded-sm px-2.5 py-1 text-xs font-semibold transition ${
+                      src.enabled
+                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                        : "bg-stone-200 text-stone-600 hover:bg-stone-300"
+                    }`}
+                  >
+                    {src.enabled ? "Activa" : "Pausada"}
+                  </button>
+                  <button
+                    onClick={() => handleDeleteSource(src.id)}
+                    title="Eliminar fuente"
+                    className="rounded-sm p-1 text-[#7A736A] hover:bg-red-50 hover:text-red-700"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={handleAddSource}
+            className="mt-5 grid grid-cols-1 gap-2 border-t border-[#E5E0D8] pt-4 sm:grid-cols-12"
+          >
+            <input
+              type="text"
+              placeholder="Nombre (ej: Vogue Beauty)"
+              value={newSourceName}
+              onChange={(e) => setNewSourceName(e.target.value)}
+              className="rounded-sm border border-[#D4CEC3] px-2.5 py-1.5 text-xs sm:col-span-4"
+            />
+            <select
+              value={newSourceType}
+              onChange={(e) => setNewSourceType(e.target.value as SourceType)}
+              className="rounded-sm border border-[#D4CEC3] px-2 py-1.5 text-xs sm:col-span-2"
+            >
+              <option value="rss">RSS URL</option>
+              <option value="google_news">Google News</option>
+              <option value="reddit">Reddit</option>
+            </select>
+            <input
+              type="text"
+              placeholder="URL RSS, término o subreddit"
+              value={newSourceQuery}
+              onChange={(e) => setNewSourceQuery(e.target.value)}
+              className="rounded-sm border border-[#D4CEC3] px-2.5 py-1.5 text-xs sm:col-span-4"
+            />
+            <select
+              value={newSourceLang}
+              onChange={(e) => setNewSourceLang(e.target.value as "es" | "en")}
+              className="rounded-sm border border-[#D4CEC3] px-2 py-1.5 text-xs sm:col-span-1"
+            >
+              <option value="es">ES</option>
+              <option value="en">EN</option>
+            </select>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center rounded-sm bg-[#141414] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#8B1E3F] sm:col-span-1"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </form>
+        </section>
+
+        {/* Brands */}
+        <section className="rounded-sm border border-[#E5E0D8] bg-white p-5 lg:col-span-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Tag className="h-5 w-5 text-[#8B1E3F]" />
+            <h2 className="font-serif text-xl font-bold text-[#141414]">
+              Marcas Monitoreadas
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {brands.map((brand) => (
+              <button
+                key={brand.id}
+                onClick={() => handleToggleBrand(brand.id, !brand.enabled)}
+                className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition ${
+                  brand.enabled
+                    ? "border-[#8B1E3F] bg-[#8B1E3F]/10 text-[#8B1E3F]"
+                    : "border-[#E5E0D8] bg-[#FAF8F5] text-[#7A736A] line-through"
+                }`}
+              >
+                <span>{brand.name}</span>
+                <span className="text-[10px] opacity-75">({brand.region})</span>
+              </button>
+            ))}
+          </div>
+
+          <form
+            onSubmit={handleAddBrand}
+            className="mt-6 flex flex-wrap gap-2 border-t border-[#E5E0D8] pt-4"
+          >
+            <input
+              type="text"
+              placeholder="Nueva marca (ej: Sol de Janeiro)"
+              value={newBrandName}
+              onChange={(e) => setNewBrandName(e.target.value)}
+              className="flex-1 rounded-sm border border-[#D4CEC3] px-2.5 py-1.5 text-xs"
+            />
+            <select
+              value={newBrandRegion}
+              onChange={(e) =>
+                setNewBrandRegion(e.target.value as "LATAM" | "Global")
+              }
+              className="rounded-sm border border-[#D4CEC3] px-2 py-1.5 text-xs"
+            >
+              <option value="LATAM">LATAM</option>
+              <option value="Global">Global</option>
+            </select>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-sm bg-[#141414] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#8B1E3F]"
+            >
+              <Plus className="h-3.5 w-3.5" /> Agregar
+            </button>
+          </form>
+        </section>
+      </div>
+
+      {/* Sync Logs */}
+      <section className="rounded-sm border border-[#E5E0D8] bg-white p-5">
+        <h2 className="mb-4 font-serif text-xl font-bold text-[#141414]">
+          Registro de Sincronizaciones (Logs)
+        </h2>
+
+        {logs.length === 0 ? (
+          <p className="text-sm text-[#6A645C]">
+            Aún no se han ejecutado sincronizaciones. Haz clic en{" "}
+            <strong>&ldquo;Sincronizar Noticias Ahora&rdquo;</strong> para probar el flujo completo.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#E5E0D8]">
+            {logs.map((log) => {
+              const isOpen = expandedLogId === log.id;
+              return (
+                <div key={log.id} className="py-3">
+                  <button
+                    onClick={() => setExpandedLogId(isOpen ? null : log.id)}
+                    className="flex w-full flex-wrap items-center justify-between gap-2 text-left text-sm"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-sm px-2 py-0.5 text-[11px] font-semibold uppercase ${
+                          log.status === "success"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : log.status === "partial"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {log.status}
+                      </span>
+                      <span className="font-semibold text-[#141414]">
+                        {new Date(log.started_at).toLocaleString("es-CO")}
+                      </span>
+                      <span className="rounded bg-[#F3EFE8] px-1.5 py-0.5 text-xs text-[#55504A]">
+                        {log.trigger_type} · {log.mode}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs text-[#55504A]">
+                      <span>Encontradas: {log.items_found}</span>
+                      <span className="font-semibold text-emerald-700">
+                        Publicadas: {log.items_published}
+                      </span>
+                      <span>Duplicadas: {log.items_skipped_duplicate}</span>
+                      <span>Descartadas: {log.items_skipped_irrelevant}</span>
+                      {isOpen ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div className="mt-3 rounded-sm bg-[#FAF8F5] p-3 text-xs">
+                      {log.error_message && (
+                        <p className="mb-2 text-red-700">
+                          <strong>Avisos:</strong> {log.error_message}
+                        </p>
+                      )}
+                      {log.details.length === 0 ? (
+                        <p className="text-[#6A645C]">Sin elementos procesados en esta ejecución.</p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {log.details.map((d, i) => (
+                            <li
+                              key={i}
+                              className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE1] pb-1 last:border-none"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span
+                                  className={`mr-2 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                    d.outcome === "published"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : d.outcome === "duplicate"
+                                        ? "bg-stone-200 text-stone-700"
+                                        : d.outcome === "irrelevant"
+                                          ? "bg-amber-100 text-amber-800"
+                                          : "bg-red-100 text-red-800"
+                                  }`}
+                                >
+                                  {d.outcome}
+                                </span>
+                                <span className="font-medium text-[#141414]">
+                                  {d.title}
+                                </span>
+                                {d.reason && (
+                                  <span className="ml-2 text-[#6A645C]">
+                                    — {d.reason}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[#6A645C]">{d.source}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
