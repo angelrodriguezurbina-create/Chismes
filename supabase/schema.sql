@@ -101,3 +101,9 @@ INSERT INTO public.brands (name, region, enabled) VALUES
   ('Cyzone', 'LATAM', true),
   ('L''Bel', 'LATAM', true)
 ON CONFLICT (name) DO NOTHING;
+
+-- Permisos para que service_role (y el backend) pueda leer y escribir en todas las tablas
+GRANT USAGE ON SCHEMA public TO service_role, anon, authenticated;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT SELECT ON public.articles TO anon, authenticated;
