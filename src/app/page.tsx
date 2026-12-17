@@ -29,7 +29,7 @@ export default async function HomePage({
   const activeTag = params.tag || "";
   const searchQuery = params.q || "";
 
-  const articles = getArticles({
+  const articles = await getArticles({
     category: activeCategory,
     tag: activeTag || undefined,
     search: searchQuery || undefined,
@@ -37,7 +37,7 @@ export default async function HomePage({
   });
 
   const aiMode = getActiveAiMode();
-  const latestLog = getSyncLogs(1)[0];
+  const latestLog = (await getSyncLogs(1))[0];
   const leadArticle = articles[0] ?? null;
   const secondaryArticles = articles.slice(1, 4);
   const gridArticles = articles.slice(4);

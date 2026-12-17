@@ -5,7 +5,7 @@ import { SourceType } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ sources: getSources(false) });
+  return NextResponse.json({ sources: await getSources(false) });
 }
 
 export async function POST(request: NextRequest) {
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
         : "rss";
     const language = body.language === "en" ? "en" : "es";
 
-    const created = addSource({
+    const created = await addSource({
       name: body.name,
       type,
       url_or_query: body.url_or_query,
@@ -50,8 +50,8 @@ export async function PATCH(request: NextRequest) {
     if (typeof body.id !== "number" || typeof body.enabled !== "boolean") {
       return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
-    toggleSource(body.id, body.enabled);
-    return NextResponse.json({ ok: true, sources: getSources(false) });
+    await toggleSource(body.id, body.enabled);
+    return NextResponse.json({ ok: true, sources: await getSources(false) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Error actualizando fuente";
     return NextResponse.json({ error: msg }, { status: 400 });
@@ -64,6 +64,6 @@ export async function DELETE(request: NextRequest) {
   if (!id || Number.isNaN(id)) {
     return NextResponse.json({ error: "ID inválido" }, { status: 400 });
   }
-  deleteSource(id);
-  return NextResponse.json({ ok: true, sources: getSources(false) });
+  await deleteSource(id);
+  return NextResponse.json({ ok: true, sources: await getSources(false) });
 }

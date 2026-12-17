@@ -45,7 +45,7 @@ export async function runNewsSync(
 
   globalForSync.__chismesSyncRunning = true;
   const mode = getActiveAiMode();
-  const logId = createSyncLog(triggerType, mode);
+  const logId = await createSyncLog(triggerType, mode);
 
   const details: SyncLogItemDetail[] = [];
   let itemsPublished = 0;
@@ -57,10 +57,10 @@ export async function runNewsSync(
     const { items, errors: fetchErrors } = await fetchAllEnabledSources();
     errors.push(...fetchErrors);
 
-    const enabledBrands = getBrands(true).map((b) => b.name);
+    const enabledBrands = (await getBrands(true)).map((b) => b.name);
 
     for (const item of items) {
-      if (articleExistsByUrl(item.url)) {
+      if (await articleExistsByUrl(item.url)) {
         itemsSkippedDuplicate++;
         details.push({
           title: item.title,
@@ -94,7 +94,7 @@ export async function runNewsSync(
         const resolvedImage =
           item.imageUrl || (await fetchOgImage(item.url));
 
-        const inserted = insertArticle({
+        const inserted = await insertArticle({
           slug: slugify(rewritten.title),
           title: rewritten.title,
           subtitle: rewritten.subtitle || "",
@@ -147,7 +147,7 @@ export async function runNewsSync(
           ? "partial"
           : "success";
 
-    finishSyncLog(logId, {
+    await finishSyncLog(logId, {
       items_found: items.length,
       items_published: itemsPublished,
       items_skipped_duplicate: itemsSkippedDuplicate,
@@ -169,7 +169,7 @@ export async function runNewsSync(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    finishSyncLog(logId, {
+    await finishSyncLog(logId, {
       items_found: 0,
       items_published: itemsPublished,
       items_skipped_duplicate: itemsSkippedDuplicate,

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync as DatabaseSyncType } from "node:sqlite";
+import { isSupabaseConfigured, supabaseFetch } from "./supabase";
 import {
   Article,
   BEAUTY_CATEGORIES,
@@ -13,9 +14,13 @@ import {
 } from "./types";
 
 const globalForDb = globalThis as unknown as {
-  __chismesDb?: DatabaseSync;
+  __chismesDb?: DatabaseSyncType;
   __chismesDbInitialized?: boolean;
 };
+
+export function getDatabaseMode(): "supabase" | "sqlite" {
+  return isSupabaseConfigured() ? "supabase" : "sqlite";
+}
 
 function getDbPath(): string {
   const configured = process.env.DATABASE_PATH?.trim();
@@ -27,8 +32,11 @@ function getDbPath(): string {
   return path.join(process.cwd(), "data", "chismes.db");
 }
 
-export function getDb(): DatabaseSync {
+function getSqliteDb(): DatabaseSyncType {
   if (!globalForDb.__chismesDb) {
+    // Dynamic require so Next.js doesn't fail if Supabase is used on serverless
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
     const dbPath = getDbPath();
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     globalForDb.__chismesDb = new DatabaseSync(dbPath);
@@ -36,8 +44,8 @@ export function getDb(): DatabaseSync {
   }
 
   if (!globalForDb.__chismesDbInitialized) {
-    initSchema(globalForDb.__chismesDb);
-    seedDefaults(globalForDb.__chismesDb);
+    initSqliteSchema(globalForDb.__chismesDb);
+    seedSqliteDefaults(globalForDb.__chismesDb);
     ensureColombianCoverage(globalForDb.__chismesDb);
     globalForDb.__chismesDbInitialized = true;
   }
@@ -45,7 +53,7 @@ export function getDb(): DatabaseSync {
   return globalForDb.__chismesDb;
 }
 
-function initSchema(db: DatabaseSync) {
+function initSqliteSchema(db: DatabaseSyncType) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS articles (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -100,7 +108,7 @@ function initSchema(db: DatabaseSync) {
   `);
 }
 
-function seedDefaults(db: DatabaseSync) {
+function seedSqliteDefaults(db: DatabaseSyncType) {
   const sourceCount = Number(
     (db.prepare("SELECT COUNT(*) as c FROM sources").get() as { c: number }).c
   );
@@ -218,12 +226,12 @@ function seedDefaults(db: DatabaseSync) {
     ];
 
     for (const art of seedArticles) {
-      insertArticle(art, db);
+      insertArticleSqlite(art, db);
     }
   }
 }
 
-function ensureColombianCoverage(db: DatabaseSync) {
+function ensureColombianCoverage(db: DatabaseSyncType) {
   const insertSource = db.prepare(
     "INSERT OR IGNORE INTO sources (name, type, url_or_query, language, enabled) VALUES (?, ?, ?, ?, 1)"
   );
@@ -297,7 +305,6 @@ export function normalizeUrl(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl.trim());
     parsed.hash = "";
-    // Remove common tracking query params
     for (const param of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "oc"]) {
       parsed.searchParams.delete(param);
     }
@@ -319,10 +326,14 @@ export function slugify(text: string): string {
 
 function rowToArticle(row: Record<string, unknown>): Article {
   let parsedTags: string[] = [];
-  try {
-    parsedTags = JSON.parse(String(row.tags || "[]"));
-  } catch {
-    parsedTags = [];
+  if (Array.isArray(row.tags)) {
+    parsedTags = row.tags.map(String);
+  } else {
+    try {
+      parsedTags = JSON.parse(String(row.tags || "[]"));
+    } catch {
+      parsedTags = [];
+    }
   }
   const cat = String(row.category);
   const validCategory = (BEAUTY_CATEGORIES as readonly string[]).includes(cat)
@@ -346,55 +357,42 @@ function rowToArticle(row: Record<string, unknown>): Article {
   };
 }
 
-export function articleExistsByUrl(url: string): boolean {
-  const db = getDb();
-  const normalized = normalizeUrl(url);
-  const row = db
-    .prepare("SELECT id FROM articles WHERE original_url = ? LIMIT 1")
-    .get(normalized);
-  return Boolean(row);
-}
-
-export function insertArticle(
+function insertArticleSqlite(
   article: Omit<Article, "id" | "created_at">,
-  providedDb?: DatabaseSync
+  db: DatabaseSyncType
 ): Article | null {
-  const db = providedDb ?? getDb();
   const normalizedUrl = normalizeUrl(article.original_url);
-
   const existing = db
     .prepare("SELECT id FROM articles WHERE original_url = ? LIMIT 1")
     .get(normalizedUrl);
-  if (existing) {
-    return null;
-  }
+  if (existing) return null;
 
-  let baseSlug = slugify(article.slug || article.title) || `noticia-${Date.now()}`;
+  const baseSlug = slugify(article.slug || article.title) || `noticia-${Date.now()}`;
   let finalSlug = baseSlug;
   let counter = 1;
   while (db.prepare("SELECT id FROM articles WHERE slug = ? LIMIT 1").get(finalSlug)) {
     finalSlug = `${baseSlug}-${counter++}`;
   }
 
-  const stmt = db.prepare(`
-    INSERT INTO articles (
-      slug, title, subtitle, content, category, tags, source_name, original_url, image_url, is_simulated, published_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const res = stmt.run(
-    finalSlug,
-    article.title,
-    article.subtitle,
-    article.content,
-    article.category,
-    JSON.stringify(article.tags),
-    article.source_name,
-    normalizedUrl,
-    article.image_url ?? null,
-    article.is_simulated ? 1 : 0,
-    article.published_at
-  );
+  const res = db
+    .prepare(`
+      INSERT INTO articles (
+        slug, title, subtitle, content, category, tags, source_name, original_url, image_url, is_simulated, published_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      finalSlug,
+      article.title,
+      article.subtitle,
+      article.content,
+      article.category,
+      JSON.stringify(article.tags),
+      article.source_name,
+      normalizedUrl,
+      article.image_url ?? null,
+      article.is_simulated ? 1 : 0,
+      article.published_at
+    );
 
   const inserted = db
     .prepare("SELECT * FROM articles WHERE id = ?")
@@ -402,14 +400,107 @@ export function insertArticle(
   return inserted ? rowToArticle(inserted) : null;
 }
 
-export function getArticles(options?: {
+export async function articleExistsByUrl(url: string): Promise<boolean> {
+  const normalized = normalizeUrl(url);
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<Array<{ id: number }>>(
+      `articles?select=id&original_url=eq.${encodeURIComponent(normalized)}&limit=1`
+    );
+    return rows.length > 0;
+  }
+
+  const db = getSqliteDb();
+  const row = db
+    .prepare("SELECT id FROM articles WHERE original_url = ? LIMIT 1")
+    .get(normalized);
+  return Boolean(row);
+}
+
+export async function insertArticle(
+  article: Omit<Article, "id" | "created_at">
+): Promise<Article | null> {
+  if (isSupabaseConfigured()) {
+    const normalizedUrl = normalizeUrl(article.original_url);
+    if (await articleExistsByUrl(normalizedUrl)) {
+      return null;
+    }
+
+    const baseSlug = slugify(article.slug || article.title) || `noticia-${Date.now()}`;
+    let finalSlug = baseSlug;
+    let counter = 1;
+    while (true) {
+      const existing = await supabaseFetch<Array<{ id: number }>>(
+        `articles?select=id&slug=eq.${encodeURIComponent(finalSlug)}&limit=1`
+      );
+      if (existing.length === 0) break;
+      finalSlug = `${baseSlug}-${counter++}`;
+    }
+
+    const inserted = await supabaseFetch<Array<Record<string, unknown>>>("articles", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        slug: finalSlug,
+        title: article.title,
+        subtitle: article.subtitle,
+        content: article.content,
+        category: article.category,
+        tags: article.tags,
+        source_name: article.source_name,
+        original_url: normalizedUrl,
+        image_url: article.image_url ?? null,
+        is_simulated: article.is_simulated,
+        published_at: article.published_at,
+      },
+    });
+    return inserted[0] ? rowToArticle(inserted[0]) : null;
+  }
+
+  return insertArticleSqlite(article, getSqliteDb());
+}
+
+export async function getArticles(options?: {
   category?: string;
   tag?: string;
   search?: string;
   limit?: number;
   offset?: number;
-}): Article[] {
-  const db = getDb();
+}): Promise<Article[]> {
+  const limit = options?.limit ?? 30;
+  const offset = options?.offset ?? 0;
+
+  if (isSupabaseConfigured()) {
+    const params: string[] = [
+      "select=*",
+      "order=published_at.desc,id.desc",
+      `limit=${limit}`,
+      `offset=${offset}`,
+    ];
+
+    if (options?.category && options.category !== "Todas") {
+      params.push(`category=eq.${encodeURIComponent(options.category)}`);
+    }
+
+    if (options?.tag) {
+      params.push(`tags=cs.${encodeURIComponent(JSON.stringify([options.tag]))}`);
+    }
+
+    if (options?.search) {
+      const q = `*${options.search.replace(/[,()]/g, " ").trim()}*`;
+      params.push(
+        `or=(${encodeURIComponent(
+          `title.ilike.${q},subtitle.ilike.${q},content.ilike.${q}`
+        )})`
+      );
+    }
+
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      `articles?${params.join("&")}`
+    );
+    return rows.map(rowToArticle);
+  }
+
+  const db = getSqliteDb();
   const conditions: string[] = [];
   const params: unknown[] = [];
 
@@ -430,9 +521,6 @@ export function getArticles(options?: {
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-  const limit = options?.limit ?? 30;
-  const offset = options?.offset ?? 0;
-
   const rows = db
     .prepare(
       `SELECT * FROM articles ${whereClause} ORDER BY datetime(published_at) DESC, id DESC LIMIT ? OFFSET ?`
@@ -442,18 +530,21 @@ export function getArticles(options?: {
   return rows.map(rowToArticle);
 }
 
-export function getArticleBySlug(slug: string): Article | null {
-  const db = getDb();
+export async function getArticleBySlug(slug: string): Promise<Article | null> {
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      `articles?select=*&slug=eq.${encodeURIComponent(slug)}&limit=1`
+    );
+    return rows[0] ? rowToArticle(rows[0]) : null;
+  }
+
+  const db = getSqliteDb();
   const row = db.prepare("SELECT * FROM articles WHERE slug = ? LIMIT 1").get(slug);
   return row ? rowToArticle(row) : null;
 }
 
-export function getSources(onlyEnabled = false): NewsSource[] {
-  const db = getDb();
-  const sql = onlyEnabled
-    ? "SELECT * FROM sources WHERE enabled = 1 ORDER BY id ASC"
-    : "SELECT * FROM sources ORDER BY id ASC";
-  return db.prepare(sql).all().map((row) => ({
+function rowToSource(row: Record<string, unknown>): NewsSource {
+  return {
     id: Number(row.id),
     name: String(row.name),
     type: String(row.type) as SourceType,
@@ -461,21 +552,60 @@ export function getSources(onlyEnabled = false): NewsSource[] {
     language: (String(row.language) === "en" ? "en" : "es") as "es" | "en",
     enabled: Boolean(row.enabled),
     last_fetched_at: row.last_fetched_at ? String(row.last_fetched_at) : null,
-  }));
+  };
 }
 
-export function toggleSource(id: number, enabled: boolean): void {
-  const db = getDb();
+export async function getSources(onlyEnabled = false): Promise<NewsSource[]> {
+  if (isSupabaseConfigured()) {
+    const filter = onlyEnabled ? "&enabled=eq.true" : "";
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      `sources?select=*${filter}&order=id.asc`
+    );
+    return rows.map(rowToSource);
+  }
+
+  const db = getSqliteDb();
+  const sql = onlyEnabled
+    ? "SELECT * FROM sources WHERE enabled = 1 ORDER BY id ASC"
+    : "SELECT * FROM sources ORDER BY id ASC";
+  return db.prepare(sql).all().map(rowToSource);
+}
+
+export async function toggleSource(id: number, enabled: boolean): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await supabaseFetch(`sources?id=eq.${id}`, {
+      method: "PATCH",
+      body: { enabled },
+    });
+    return;
+  }
+
+  const db = getSqliteDb();
   db.prepare("UPDATE sources SET enabled = ? WHERE id = ?").run(enabled ? 1 : 0, id);
 }
 
-export function addSource(input: {
+export async function addSource(input: {
   name: string;
   type: SourceType;
   url_or_query: string;
   language: "es" | "en";
-}): NewsSource {
-  const db = getDb();
+}): Promise<NewsSource> {
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>("sources", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        name: input.name.trim(),
+        type: input.type,
+        url_or_query: input.url_or_query.trim(),
+        language: input.language,
+        enabled: true,
+      },
+    });
+    return rowToSource(rows[0]);
+  }
+
+  const db = getSqliteDb();
   const res = db
     .prepare(
       "INSERT INTO sources (name, type, url_or_query, language, enabled) VALUES (?, ?, ?, ?, 1)"
@@ -485,78 +615,123 @@ export function addSource(input: {
   const row = db
     .prepare("SELECT * FROM sources WHERE id = ?")
     .get(Number(res.lastInsertRowid))!;
-  return {
-    id: Number(row.id),
-    name: String(row.name),
-    type: String(row.type) as SourceType,
-    url_or_query: String(row.url_or_query),
-    language: (String(row.language) === "en" ? "en" : "es") as "es" | "en",
-    enabled: Boolean(row.enabled),
-    last_fetched_at: null,
-  };
+  return rowToSource(row);
 }
 
-export function deleteSource(id: number): void {
-  const db = getDb();
+export async function deleteSource(id: number): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await supabaseFetch(`sources?id=eq.${id}`, { method: "DELETE" });
+    return;
+  }
+
+  const db = getSqliteDb();
   db.prepare("DELETE FROM sources WHERE id = ?").run(id);
 }
 
-export function updateSourceLastFetched(id: number): void {
-  const db = getDb();
-  db.prepare("UPDATE sources SET last_fetched_at = ? WHERE id = ?").run(
-    new Date().toISOString(),
-    id
-  );
+export async function updateSourceLastFetched(id: number): Promise<void> {
+  const now = new Date().toISOString();
+  if (isSupabaseConfigured()) {
+    await supabaseFetch(`sources?id=eq.${id}`, {
+      method: "PATCH",
+      body: { last_fetched_at: now },
+    });
+    return;
+  }
+
+  const db = getSqliteDb();
+  db.prepare("UPDATE sources SET last_fetched_at = ? WHERE id = ?").run(now, id);
 }
 
-export function getBrands(onlyEnabled = false): MonitoredBrand[] {
-  const db = getDb();
-  const sql = onlyEnabled
-    ? "SELECT * FROM brands WHERE enabled = 1 ORDER BY id ASC"
-    : "SELECT * FROM brands ORDER BY id ASC";
-  return db.prepare(sql).all().map((row) => ({
+function rowToBrand(row: Record<string, unknown>): MonitoredBrand {
+  return {
     id: Number(row.id),
     name: String(row.name),
     region: String(row.region) === "LATAM" ? "LATAM" : "Global",
     enabled: Boolean(row.enabled),
-  }));
+  };
 }
 
-export function toggleBrand(id: number, enabled: boolean): void {
-  const db = getDb();
+export async function getBrands(onlyEnabled = false): Promise<MonitoredBrand[]> {
+  if (isSupabaseConfigured()) {
+    const filter = onlyEnabled ? "&enabled=eq.true" : "";
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      `brands?select=*${filter}&order=id.asc`
+    );
+    return rows.map(rowToBrand);
+  }
+
+  const db = getSqliteDb();
+  const sql = onlyEnabled
+    ? "SELECT * FROM brands WHERE enabled = 1 ORDER BY id ASC"
+    : "SELECT * FROM brands ORDER BY id ASC";
+  return db.prepare(sql).all().map(rowToBrand);
+}
+
+export async function toggleBrand(id: number, enabled: boolean): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await supabaseFetch(`brands?id=eq.${id}`, {
+      method: "PATCH",
+      body: { enabled },
+    });
+    return;
+  }
+
+  const db = getSqliteDb();
   db.prepare("UPDATE brands SET enabled = ? WHERE id = ?").run(enabled ? 1 : 0, id);
 }
 
-export function addBrand(name: string, region: "LATAM" | "Global"): MonitoredBrand {
-  const db = getDb();
+export async function addBrand(
+  name: string,
+  region: "LATAM" | "Global"
+): Promise<MonitoredBrand> {
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>("brands", {
+      method: "POST",
+      prefer: "return=representation",
+      body: { name: name.trim(), region, enabled: true },
+    });
+    return rowToBrand(rows[0]);
+  }
+
+  const db = getSqliteDb();
   const res = db
     .prepare("INSERT INTO brands (name, region, enabled) VALUES (?, ?, 1)")
     .run(name.trim(), region);
   const row = db
     .prepare("SELECT * FROM brands WHERE id = ?")
     .get(Number(res.lastInsertRowid))!;
-  return {
-    id: Number(row.id),
-    name: String(row.name),
-    region: String(row.region) === "LATAM" ? "LATAM" : "Global",
-    enabled: Boolean(row.enabled),
-  };
+  return rowToBrand(row);
 }
 
-export function createSyncLog(
+export async function createSyncLog(
   triggerType: "manual" | "cron" | "startup",
   mode: "ai-gemini" | "ai-openai" | "simulation"
-): number {
-  const db = getDb();
+): Promise<number> {
+  const startedAt = new Date().toISOString();
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<Array<{ id: number }>>("sync_logs", {
+      method: "POST",
+      prefer: "return=representation",
+      body: {
+        started_at: startedAt,
+        trigger_type: triggerType,
+        mode,
+        status: "running",
+      },
+    });
+    return Number(rows[0].id);
+  }
+
+  const db = getSqliteDb();
   const res = db
     .prepare(
       `INSERT INTO sync_logs (started_at, trigger_type, mode, status) VALUES (?, ?, ?, 'running')`
     )
-    .run(new Date().toISOString(), triggerType, mode);
+    .run(startedAt, triggerType, mode);
   return Number(res.lastInsertRowid);
 }
 
-export function finishSyncLog(
+export async function finishSyncLog(
   id: number,
   data: {
     items_found: number;
@@ -567,8 +742,26 @@ export function finishSyncLog(
     status: "success" | "partial" | "error";
     error_message?: string | null;
   }
-): void {
-  const db = getDb();
+): Promise<void> {
+  const finishedAt = new Date().toISOString();
+  if (isSupabaseConfigured()) {
+    await supabaseFetch(`sync_logs?id=eq.${id}`, {
+      method: "PATCH",
+      body: {
+        finished_at: finishedAt,
+        items_found: data.items_found,
+        items_published: data.items_published,
+        items_skipped_duplicate: data.items_skipped_duplicate,
+        items_skipped_irrelevant: data.items_skipped_irrelevant,
+        details: data.details,
+        status: data.status,
+        error_message: data.error_message ?? null,
+      },
+    });
+    return;
+  }
+
+  const db = getSqliteDb();
   db.prepare(
     `UPDATE sync_logs
      SET finished_at = ?,
@@ -581,7 +774,7 @@ export function finishSyncLog(
          error_message = ?
      WHERE id = ?`
   ).run(
-    new Date().toISOString(),
+    finishedAt,
     data.items_found,
     data.items_published,
     data.items_skipped_duplicate,
@@ -593,32 +786,45 @@ export function finishSyncLog(
   );
 }
 
-export function getSyncLogs(limit = 20): SyncLog[] {
-  const db = getDb();
-  const rows = db
-    .prepare("SELECT * FROM sync_logs ORDER BY id DESC LIMIT ?")
-    .all(limit);
-
-  return rows.map((row) => {
-    let details: SyncLogItemDetail[] = [];
+function rowToSyncLog(row: Record<string, unknown>): SyncLog {
+  let details: SyncLogItemDetail[] = [];
+  if (Array.isArray(row.details)) {
+    details = row.details as SyncLogItemDetail[];
+  } else {
     try {
       details = JSON.parse(String(row.details || "[]"));
     } catch {
       details = [];
     }
-    return {
-      id: Number(row.id),
-      started_at: String(row.started_at),
-      finished_at: row.finished_at ? String(row.finished_at) : null,
-      trigger_type: String(row.trigger_type) as SyncLog["trigger_type"],
-      mode: String(row.mode) as SyncLog["mode"],
-      items_found: Number(row.items_found),
-      items_published: Number(row.items_published),
-      items_skipped_duplicate: Number(row.items_skipped_duplicate),
-      items_skipped_irrelevant: Number(row.items_skipped_irrelevant),
-      details,
-      status: String(row.status) as SyncLog["status"],
-      error_message: row.error_message ? String(row.error_message) : null,
-    };
-  });
+  }
+  return {
+    id: Number(row.id),
+    started_at: String(row.started_at),
+    finished_at: row.finished_at ? String(row.finished_at) : null,
+    trigger_type: String(row.trigger_type) as SyncLog["trigger_type"],
+    mode: String(row.mode) as SyncLog["mode"],
+    items_found: Number(row.items_found),
+    items_published: Number(row.items_published),
+    items_skipped_duplicate: Number(row.items_skipped_duplicate),
+    items_skipped_irrelevant: Number(row.items_skipped_irrelevant),
+    details,
+    status: String(row.status) as SyncLog["status"],
+    error_message: row.error_message ? String(row.error_message) : null,
+  };
+}
+
+export async function getSyncLogs(limit = 20): Promise<SyncLog[]> {
+  if (isSupabaseConfigured()) {
+    const rows = await supabaseFetch<Array<Record<string, unknown>>>(
+      `sync_logs?select=*&order=id.desc&limit=${limit}`
+    );
+    return rows.map(rowToSyncLog);
+  }
+
+  const db = getSqliteDb();
+  const rows = db
+    .prepare("SELECT * FROM sync_logs ORDER BY id DESC LIMIT ?")
+    .all(limit);
+
+  return rows.map(rowToSyncLog);
 }

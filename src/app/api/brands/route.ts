@@ -4,7 +4,7 @@ import { addBrand, getBrands, toggleBrand } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ brands: getBrands(false) });
+  return NextResponse.json({ brands: await getBrands(false) });
 }
 
 export async function POST(request: NextRequest) {
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     }
 
     const region = body.region === "LATAM" ? "LATAM" : "Global";
-    const created = addBrand(body.name, region);
+    const created = await addBrand(body.name, region);
     return NextResponse.json({ brand: created }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "No se pudo agregar la marca";
@@ -36,8 +36,8 @@ export async function PATCH(request: NextRequest) {
     if (typeof body.id !== "number" || typeof body.enabled !== "boolean") {
       return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
     }
-    toggleBrand(body.id, body.enabled);
-    return NextResponse.json({ ok: true, brands: getBrands(false) });
+    await toggleBrand(body.id, body.enabled);
+    return NextResponse.json({ ok: true, brands: await getBrands(false) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Error actualizando marca";
     return NextResponse.json({ error: msg }, { status: 400 });

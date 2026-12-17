@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
       body.original_url?.trim() ||
       `https://chismes.local/custom-gpt/${Date.now()}-${baseSlug}`;
 
-    const inserted = insertArticle({
+    const inserted = await insertArticle({
       slug: baseSlug,
       title,
       subtitle,

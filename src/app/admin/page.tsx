@@ -1,24 +1,28 @@
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { getActiveAiMode } from "@/lib/ai-rewriter";
-import { getArticles, getBrands, getSources, getSyncLogs } from "@/lib/db";
+import { getArticles, getBrands, getDatabaseMode, getSources, getSyncLogs } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminPage() {
+export default async function AdminPage() {
   const mode = getActiveAiMode();
-  const sources = getSources(false);
-  const brands = getBrands(false);
-  const logs = getSyncLogs(25);
-  const totalArticles = getArticles({ limit: 500 }).length;
+  const dbMode = getDatabaseMode();
+  const [sources, brands, logs, articles] = await Promise.all([
+    getSources(false),
+    getBrands(false),
+    getSyncLogs(25),
+    getArticles({ limit: 500 }),
+  ]);
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
       <AdminDashboard
         initialMode={mode}
+        dbMode={dbMode}
         initialSources={sources}
         initialBrands={brands}
         initialLogs={logs}
-        totalArticles={totalArticles}
+        totalArticles={articles.length}
       />
     </div>
   );

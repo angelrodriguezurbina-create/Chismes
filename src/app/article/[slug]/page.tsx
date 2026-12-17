@@ -13,13 +13,13 @@ export default async function ArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = getArticleBySlug(slug);
+  const article = await getArticleBySlug(slug);
 
   if (!article) {
     notFound();
   }
 
-  const related = getArticles({ category: article.category, limit: 4 }).filter(
+  const related = (await getArticles({ category: article.category, limit: 4 })).filter(
     (a) => a.id !== article.id
   );
 

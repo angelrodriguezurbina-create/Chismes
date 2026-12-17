@@ -19,6 +19,7 @@ import {
 
 interface AdminDashboardProps {
   initialMode: "ai-gemini" | "ai-openai" | "simulation";
+  dbMode: "supabase" | "sqlite";
   initialSources: NewsSource[];
   initialBrands: MonitoredBrand[];
   initialLogs: SyncLog[];
@@ -27,6 +28,7 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({
   initialMode,
+  dbMode,
   initialSources,
   initialBrands,
   initialLogs,
@@ -255,10 +257,10 @@ export function AdminDashboard({
 
         <div className="rounded-sm border border-[#E5E0D8] bg-white p-4">
           <div className="text-xs uppercase tracking-wider text-[#6A645C]">
-            Noticias Publicadas
+            Noticias y Base de Datos
           </div>
           <p className="mt-2 font-serif text-xl font-bold text-[#141414]">
-            {articleCount}
+            {articleCount} · {dbMode === "supabase" ? "Supabase" : "SQLite Local"}
           </p>
           <p className="mt-1 text-xs text-[#6A645C]">
             {enabledBrandsCount} marcas monitoreadas

@@ -11,6 +11,6 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Number(searchParams.get("limit") ?? 30), 100);
   const offset = Math.max(Number(searchParams.get("offset") ?? 0), 0);
 
-  const articles = getArticles({ category, tag, search, limit, offset });
+  const articles = await getArticles({ category, tag, search, limit, offset });
   return NextResponse.json({ articles });
 }

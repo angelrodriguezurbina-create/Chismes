@@ -6,7 +6,7 @@ import { runNewsSync } from "@/lib/sync";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const logs = getSyncLogs(25);
+  const logs = await getSyncLogs(25);
   return NextResponse.json({
     mode: getActiveAiMode(),
     logs,
@@ -16,7 +16,7 @@ export async function GET() {
 export async function POST() {
   try {
     const result = await runNewsSync("manual");
-    const logs = getSyncLogs(25);
+    const logs = await getSyncLogs(25);
     return NextResponse.json({
       ok: true,
       result,

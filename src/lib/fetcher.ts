@@ -331,8 +331,7 @@ export interface FetchResult {
 }
 
 export async function fetchAllEnabledSources(): Promise<FetchResult> {
-  const sources = getSources(true);
-  const brands = getBrands(true);
+  const [sources, brands] = await Promise.all([getSources(true), getBrands(true)]);
   const errors: string[] = [];
   const collected: RawNewsItem[] = [];
   const seenInBatch = new Set<string>();
@@ -365,7 +364,7 @@ export async function fetchAllEnabledSources(): Promise<FetchResult> {
           limit
         );
       }
-      updateSourceLastFetched(source.id);
+      await updateSourceLastFetched(source.id);
       addUnique(items);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
