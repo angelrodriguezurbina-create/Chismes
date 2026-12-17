@@ -29,6 +29,9 @@ function getDbPath(): string {
       ? configured
       : path.join(process.cwd(), configured);
   }
+  if (process.env.VERCEL) {
+    return path.join("/tmp", "chismes.db");
+  }
   return path.join(process.cwd(), "data", "chismes.db");
 }
 

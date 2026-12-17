@@ -13,7 +13,10 @@ export async function supabaseFetch<T>(
     prefer?: string;
   } = {}
 ): Promise<T> {
-  const baseUrl = process.env.SUPABASE_URL!.trim().replace(/\/+$/, "");
+  const baseUrl = process.env.SUPABASE_URL!
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, "")
+    .replace(/\/+$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!.trim();
 
   const headers: Record<string, string> = {

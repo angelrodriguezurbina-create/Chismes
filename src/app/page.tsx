@@ -37,7 +37,12 @@ export default async function HomePage({
   });
 
   const aiMode = getActiveAiMode();
-  const latestLog = (await getSyncLogs(1))[0];
+  let latestLog = undefined;
+  try {
+    latestLog = (await getSyncLogs(1))[0];
+  } catch {
+    latestLog = undefined;
+  }
   const leadArticle = articles[0] ?? null;
   const secondaryArticles = articles.slice(1, 4);
   const gridArticles = articles.slice(4);
