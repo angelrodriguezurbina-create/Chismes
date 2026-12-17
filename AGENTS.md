@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project Memory & Architecture Context
+
+Before making architectural, database, or UI changes to **El Chisme Beauty**, read [`AI_MEMORY.md`](./AI_MEMORY.md) at the repository root for complete context on the dual Supabase/SQLite data layer, zero-dependency RSS/image fetcher, Gemini/OpenAI rewriter, Colombian/LATAM brand priority, and the Y2K 2000s Pop Star visual design system.

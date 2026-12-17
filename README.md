@@ -1,36 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ★ El Chisme Beauty — Revista Digital Pop Y2K con IA
 
-## Getting Started
+Periódico y revista digital automatizada de belleza, maquillaje, skincare, cuidado capilar y chismes (*tea*), con cobertura prioritaria de **marcas colombianas y LATAM** junto a lanzamientos globales, diseñada con estética **Pop Star Y2K de los años 2000**.
 
-First, run the development server:
+- **Producción:** [https://chismes-xi.vercel.app](https://chismes-xi.vercel.app)
+- **Memoria técnica completa para IA y desarrolladores:** [AI_MEMORY.md](./AI_MEMORY.md)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Características principales
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Recolector automático (Fetcher):** Consulta Google News RSS (Colombia/LATAM y Global), comunidades de Reddit (`r/BeautyGuruChatter`, `r/MakeupAddiction`) y feeds RSS de revistas/redes, extrayendo fotografías reales (`media:*`, `enclosure`, `og:image`).
+- **Redactor con IA (Gemini / OpenAI) + Modo Simulación:** Filtra relevancia *beauty*, traduce y redacta noticias originales en español, clasifica categoría y etiqueta marcas automáticamente.
+- **Base de datos permanente en Supabase (con respaldo local SQLite):** Esquema listo en [`supabase/schema.sql`](./supabase/schema.sql).
+- **VIP Backstage (`/admin`):** Sincronización manual en vivo, publicador 1-clic para textos de ChatGPT o Instagram, control de fuentes/marcas y registro detallado de ejecuciones.
+- **Diseño Y2K Image-First:** Portada de revista a foto completa, Polaroids inclinadas, collage visual dinámico y stickers vectoriales 2000s propios.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Arranque local
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Copia `.env.example` a `.env.local` y configura tus claves (`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+2. Ejecuta el servidor de desarrollo:
+   ```bash
+   npm run dev
+   ```
+3. Abre `http://localhost:3000` (portada) y `http://localhost:3000/admin` (panel VIP Backstage).
